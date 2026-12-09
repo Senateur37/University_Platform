@@ -700,6 +700,61 @@ class ComprehensivePlatformTests(TestCase):
             self.assertEqual(resp_err.status_code, 200)
             self.assertContains(resp_err, 'Impossible d&#x27;envoyer')
 
+    def test_dashboard_kpi_stats_for_student_teacher_and_admin(self):
+        # Enroll student in course and create a second assignment
+        self.course.students.add(self.student)
+        assign2 = Assignment.objects.create(
+            course=self.course,
+            title='Devoir 2',
+            description='Deuxième devoir',
+            max_points=20.00,
+            due_date=timezone.now() + timedelta(days=10),
+        )
+        # Student submits first assignment (graded 16) and leaves second pending
+        Submission.objects.create(
+            assignment=self.assignment,
+            student=self.student,
+            file='rendu1.pdf',
+            grade=16.00,
+        )
+
+        # Student dashboard
+        self.client.force_login(self.student)
+        resp_student = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp_student.status_code, 200)
+        self.assertEqual(resp_student.context['stats']['enrolled_courses'], 1)
+        self.assertEqual(resp_student.context['stats']['pending_assignments'], 1)
+        self.assertEqual(resp_student.context['stats']['completed_submissions'], 1)
+        self.assertEqual(resp_student.context['stats']['avg_grade'], 16.0)
+        self.assertContains(resp_student, '1 devoir(s) rendu(s)')
+
+        # Add an ungraded submission on assign2
+        Submission.objects.create(
+            assignment=assign2,
+            student=self.student,
+            file='rendu2.pdf',
+        )
+
+        # Teacher dashboard
+        self.client.force_login(self.teacher)
+        resp_teacher = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp_teacher.status_code, 200)
+        self.assertEqual(resp_teacher.context['stats']['pending_grades'], 1)
+        self.assertEqual(resp_teacher.context['stats']['completed_submissions'], 2)
+        self.assertEqual(resp_teacher.context['stats']['avg_grade'], 16.0)
+        self.assertContains(resp_teacher, 'Copies à corriger')
+        self.assertContains(resp_teacher, '2 devoir(s) rendu(s)')
+
+        # Admin dashboard
+        self.client.force_login(self.admin)
+        resp_admin = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp_admin.status_code, 200)
+        self.assertEqual(resp_admin.context['stats']['pending_grades'], 1)
+        self.assertEqual(resp_admin.context['stats']['completed_submissions'], 2)
+        self.assertEqual(resp_admin.context['stats']['avg_grade'], 16.0)
+        self.assertContains(resp_admin, 'Moyenne Campus')
+
+
 
 
 

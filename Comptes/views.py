@@ -257,11 +257,14 @@ def dashboard(request):
         announcements = Announcement.objects.filter(announcement_filter).select_related('course', 'author').order_by('-created_at')[:5]
         
         avg_grade = Submission.objects.filter(student=user, grade__isnull=False).aggregate(Avg('grade'))['grade__avg']
+        pending_assignments = assignments.exclude(pk__in=submissions.keys()).count()
         stats = {
+            'enrolled_courses': courses.count(),
             'total_courses': courses.count(),
             'total_assignments': assignments.count(),
+            'pending_assignments': pending_assignments,
             'completed_submissions': len(submissions),
-            'avg_grade': round(avg_grade, 2) if avg_grade is not None else None,
+            'avg_grade': round(float(avg_grade), 2) if avg_grade is not None else None,
         }
 
     elif user.user_type == 'teacher':
@@ -271,12 +274,17 @@ def dashboard(request):
         announcements = Announcement.objects.filter(Q(is_global=True) | Q(course__in=courses)).select_related('course', 'author').order_by('-created_at')[:5]
         
         total_students = User.objects.filter(enrolled_courses__in=courses).distinct().count()
-        pending_grades = Submission.objects.filter(assignment__course__in=courses, grade__isnull=True).count()
+        course_submissions = Submission.objects.filter(assignment__course__in=courses)
+        pending_grades = course_submissions.filter(grade__isnull=True).count()
+        avg_grade = course_submissions.filter(grade__isnull=False).aggregate(Avg('grade'))['grade__avg']
         stats = {
             'total_courses': courses.count(),
             'total_assignments': assignments.count(),
             'total_students': total_students,
             'pending_grades': pending_grades,
+            'pending_assignments': pending_grades,
+            'completed_submissions': course_submissions.count(),
+            'avg_grade': round(float(avg_grade), 2) if avg_grade is not None else None,
         }
 
     else:  # admin
@@ -284,11 +292,18 @@ def dashboard(request):
         assignments = Assignment.objects.select_related('course').order_by('due_date')
         submissions = {}
         announcements = Announcement.objects.select_related('course', 'author').order_by('-created_at')[:5]
+        all_submissions = Submission.objects.all()
+        pending_grades = all_submissions.filter(grade__isnull=True).count()
+        avg_grade = all_submissions.filter(grade__isnull=False).aggregate(Avg('grade'))['grade__avg']
         stats = {
             'total_courses': courses.count(),
             'total_users': User.objects.count(),
             'total_assignments': assignments.count(),
             'pending_users': User.objects.filter(is_validated=False).count(),
+            'pending_grades': pending_grades,
+            'pending_assignments': pending_grades,
+            'completed_submissions': all_submissions.count(),
+            'avg_grade': round(float(avg_grade), 2) if avg_grade is not None else None,
         }
 
     return render(request, 'dashboard.html', {

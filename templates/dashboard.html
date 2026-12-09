@@ -31,6 +31,7 @@
 
 <!-- KPI Cards -->
 <section class="stats-grid">
+  {% if user.user_type == 'student' %}
   <article class="stat-card primary">
     <div class="eyebrow">Cours Inscrits</div>
     <div class="stat-number">{{ stats.enrolled_courses|default:courses.count }}</div>
@@ -50,6 +51,47 @@
     </div>
     <div class="muted">{{ stats.completed_submissions|default:0 }} devoir(s) rendu(s)</div>
   </article>
+  {% elif user.user_type == 'teacher' %}
+  <article class="stat-card primary">
+    <div class="eyebrow">Cours Enseignés</div>
+    <div class="stat-number">{{ stats.total_courses|default:courses.count }}</div>
+    <div class="muted">{{ stats.total_students|default:0 }} étudiant(s) inscrit(s)</div>
+  </article>
+
+  <article class="stat-card accent">
+    <div class="eyebrow">Copies à corriger</div>
+    <div class="stat-number">{{ stats.pending_grades|default:0 }}</div>
+    <div class="muted">{{ stats.total_assignments|default:0 }} mission(s) publiée(s)</div>
+  </article>
+
+  <article class="stat-card warning">
+    <div class="eyebrow">Moyenne des copies</div>
+    <div class="stat-number">
+      {% if stats.avg_grade is not None %}{{ stats.avg_grade }}<small style="font-size:1.1rem;color:var(--muted);">/20</small>{% else %}—{% endif %}
+    </div>
+    <div class="muted">{{ stats.completed_submissions|default:0 }} devoir(s) rendu(s)</div>
+  </article>
+  {% else %}
+  <article class="stat-card primary">
+    <div class="eyebrow">Cours Actifs</div>
+    <div class="stat-number">{{ stats.total_courses|default:courses.count }}</div>
+    <div class="muted">{{ stats.total_users|default:0 }} utilisateur(s)</div>
+  </article>
+
+  <article class="stat-card accent">
+    <div class="eyebrow">Copies à corriger</div>
+    <div class="stat-number">{{ stats.pending_grades|default:0 }}</div>
+    <div class="muted">{{ stats.total_assignments|default:0 }} mission(s) au total</div>
+  </article>
+
+  <article class="stat-card warning">
+    <div class="eyebrow">Moyenne Campus</div>
+    <div class="stat-number">
+      {% if stats.avg_grade is not None %}{{ stats.avg_grade }}<small style="font-size:1.1rem;color:var(--muted);">/20</small>{% else %}—{% endif %}
+    </div>
+    <div class="muted">{{ stats.completed_submissions|default:0 }} devoir(s) rendu(s)</div>
+  </article>
+  {% endif %}
 </section>
 
 <section class="dashboard-layout">
