@@ -642,6 +642,65 @@ class ComprehensivePlatformTests(TestCase):
         self.assertEqual(resp_subs.status_code, 200)
         self.assertContains(resp_subs, self.student.username)
 
+    def test_password_reset_flow_sends_email_and_resets_password(self):
+        from django.core import mail
+        import re
+
+        self.student.email = 'student.reset@university.edu'
+        self.student.save()
+
+        response = self.client.post(reverse('password_reset'), {
+            'email': 'student.reset@university.edu',
+        })
+        self.assertRedirects(response, reverse('password_reset_done'))
+        self.assertEqual(len(mail.outbox), 1)
+
+        sent_email = mail.outbox[0]
+        self.assertEqual(sent_email.to, ['student.reset@university.edu'])
+        self.assertIn('Réinitialisation de votre mot de passe', sent_email.subject)
+        self.assertIn('Campus Codex', sent_email.body)
+
+        match = re.search(r'(/reinitialiser/[^\s]+)', sent_email.body)
+        self.assertIsNotNone(match)
+        reset_path = match.group(1)
+
+        # Follow reset link (Django redirects to set-password URL)
+        resp_confirm = self.client.get(reset_path, follow=True)
+        self.assertEqual(resp_confirm.status_code, 200)
+
+        # Submit new password
+        resp_set = self.client.post(resp_confirm.request['PATH_INFO'], {
+            'new_password1': 'NouveauMotDePasse2026!',
+            'new_password2': 'NouveauMotDePasse2026!',
+        })
+        self.assertRedirects(resp_set, reverse('password_reset_complete'))
+
+        # Verify login with new password works
+        self.assertTrue(self.client.login(username='student_user', password='NouveauMotDePasse2026!'))
+
+    def test_password_reset_handles_console_backend_in_prod_and_smtp_error(self):
+        import smtplib
+        from unittest.mock import patch
+        from django.test import override_settings
+
+        self.student.email = 'student.smtp@university.edu'
+        self.student.save()
+
+        with override_settings(DEBUG=False, EMAIL_BACKEND='django.core.mail.backends.console.EmailBackend'):
+            resp_console = self.client.post(reverse('password_reset'), {
+                'email': 'student.smtp@university.edu',
+            })
+            self.assertEqual(resp_console.status_code, 200)
+            self.assertContains(resp_console, 'SMTP')
+
+        with patch('django.contrib.auth.forms.PasswordResetForm.save', side_effect=smtplib.SMTPException('SMTP down')):
+            resp_err = self.client.post(reverse('password_reset'), {
+                'email': 'student.smtp@university.edu',
+            })
+            self.assertEqual(resp_err.status_code, 200)
+            self.assertContains(resp_err, 'Impossible d&#x27;envoyer')
+
+
 
 
 

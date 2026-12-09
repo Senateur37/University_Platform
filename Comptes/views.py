@@ -1,5 +1,7 @@
 import csv
 import logging
+import smtplib
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth import views as auth_views
@@ -27,6 +29,42 @@ class CustomLoginView(auth_views.LoginView):
         else:
             self.request.session.set_expiry(0)  # À la fermeture du navigateur
         return super().form_valid(form)
+
+
+class CustomPasswordResetView(auth_views.PasswordResetView):
+    """Envoie le lien de réinitialisation et gère proprement les erreurs SMTP."""
+    template_name = 'registration/password_reset_form.html'
+    email_template_name = 'registration/password_reset_email.html'
+    subject_template_name = 'registration/password_reset_subject.txt'
+
+    def form_valid(self, form):
+        if settings.EMAIL_BACKEND == 'django.core.mail.backends.console.EmailBackend':
+            logger.warning(
+                "EMAIL_BACKEND est en mode console (EMAIL_HOST non défini). "
+                "Aucun e-mail réel ne sera envoyé."
+            )
+            if not settings.DEBUG:
+                form.add_error(
+                    None,
+                    "Le service d'envoi d'e-mails (SMTP) n'est pas configuré sur le serveur. "
+                    "Veuillez contacter l'administrateur."
+                )
+                return self.form_invalid(form)
+
+        try:
+            return super().form_valid(form)
+        except (smtplib.SMTPException, OSError) as exc:
+            logger.error(
+                "Échec de l'envoi de l'e-mail de réinitialisation de mot de passe : %s",
+                exc,
+                exc_info=True,
+            )
+            form.add_error(
+                None,
+                "Impossible d'envoyer l'e-mail de réinitialisation pour le moment. "
+                "Vérifiez la configuration SMTP ou réessayez plus tard."
+            )
+            return self.form_invalid(form)
 from Cours.models import Course
 from Missions.models import Assignment, Submission
 from Annonces.models import Announcement

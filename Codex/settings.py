@@ -197,8 +197,32 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# Email Backend Configuration
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# Email / SMTP Configuration
+EMAIL_HOST = (os.environ.get('EMAIL_HOST') or '').strip()
+EMAIL_PORT = int((os.environ.get('EMAIL_PORT') or '587').strip())
+EMAIL_USE_SSL = (os.environ.get('EMAIL_USE_SSL') or 'False').lower() in ['true', '1', 'yes']
+EMAIL_USE_TLS = (
+    False
+    if EMAIL_USE_SSL
+    else (os.environ.get('EMAIL_USE_TLS') or 'True').lower() in ['true', '1', 'yes']
+)
+EMAIL_HOST_USER = (os.environ.get('EMAIL_HOST_USER') or '').strip()
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD') or ''
+EMAIL_TIMEOUT = int((os.environ.get('EMAIL_TIMEOUT') or '10').strip())
+DEFAULT_FROM_EMAIL = (
+    (os.environ.get('DEFAULT_FROM_EMAIL') or '').strip()
+    or EMAIL_HOST_USER
+    or 'noreply@codex.sacko-tech.com'
+)
+SERVER_EMAIL = (os.environ.get('SERVER_EMAIL') or '').strip() or DEFAULT_FROM_EMAIL
+
+_email_backend_env = (os.environ.get('EMAIL_BACKEND') or '').strip()
+if _email_backend_env:
+    EMAIL_BACKEND = _email_backend_env
+elif EMAIL_HOST:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 
 # Internationalization
